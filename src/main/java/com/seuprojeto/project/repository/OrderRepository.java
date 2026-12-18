@@ -8,8 +8,8 @@ import java.util.List;
 public interface OrderRepository extends JpaRepository<Order, String> {
 
     @Query("SELECT o.customer.customerState, COUNT(o) FROM Order o GROUP BY o.customer.customerState ORDER BY COUNT(o) DESC")
-    List<Object[]> contarPedidosPorEstado();
+    List<Object[]> countRequestsbyState();
 
     @Query("SELECT o.orderStatus, COUNT(o) FROM Order o GROUP BY o.orderStatus")
-    List<Object[]> contarPedidosPorStatus();
+    List<Object[]> countRequestsPerStatus();
 }

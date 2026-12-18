@@ -8,8 +8,8 @@ import java.util.List;
 public interface OrderPaymentRepository extends JpaRepository<OrderPayment, Long> {
 
     @Query("SELECT p.paymentType, SUM(p.paymentValue) FROM OrderPayment p GROUP BY p.paymentType ORDER BY SUM(p.paymentValue) DESC")
-    List<Object[]> somarFaturamentoPorTipoPagamento();
+    List<Object[]> sumInvoiceForEachPayment();
 
     @Query("SELECT COALESCE(SUM(p.paymentValue), 0) FROM OrderPayment p")
-    Double calcularFaturamentoTotal();
+    Double calculateInvoiceTotal();
 }

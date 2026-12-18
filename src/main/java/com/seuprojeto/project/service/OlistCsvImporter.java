@@ -33,14 +33,14 @@ public class OlistCsvImporter implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         if (customerRepo.count() > 0) {
-            System.out.println("Base de dados Olist já carregada!");
+            System.out.println("Data Base data updated!");
             return;
         }
 
-        System.out.println("A importar ficheiros CSV da Olist...");
+        System.out.println("Importing CSV files from Olist...");
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-        // 1. Importar Clientes
+        //Import customers
         Map<String, Customer> customerMap = new HashMap<>();
         try (CSVReader reader = new CSVReader(new InputStreamReader(
                 new ClassPathResource("data/olist_customers_dataset.csv").getInputStream(), StandardCharsets.UTF_8))) {
@@ -58,7 +58,7 @@ public class OlistCsvImporter implements CommandLineRunner {
         }
         customerRepo.saveAll(customerMap.values());
 
-        // 2. Importar Pedidos (ligando ao Cliente)
+        //Import Requested
         Map<String, Order> orderMap = new HashMap<>();
         try (CSVReader reader = new CSVReader(new InputStreamReader(
                 new ClassPathResource("data/olist_orders_dataset.csv").getInputStream(), StandardCharsets.UTF_8))) {
@@ -77,7 +77,7 @@ public class OlistCsvImporter implements CommandLineRunner {
         }
         orderRepo.saveAll(orderMap.values());
 
-        // 3. Importar Pagamentos (ligando ao Pedido)
+        //Import payments
         List<OrderPayment> payments = new ArrayList<>();
         try (CSVReader reader = new CSVReader(new InputStreamReader(
                 new ClassPathResource("data/olist_order_payments_dataset.csv").getInputStream(), StandardCharsets.UTF_8))) {
@@ -95,6 +95,6 @@ public class OlistCsvImporter implements CommandLineRunner {
         }
         paymentRepo.saveAll(payments);
 
-        System.out.println("Importação concluída com sucesso!");
+        System.out.println("Importancion done by success!");
     }
 }

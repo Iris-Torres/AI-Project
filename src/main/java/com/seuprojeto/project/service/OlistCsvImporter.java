@@ -44,7 +44,7 @@ public class OlistCsvImporter implements CommandLineRunner {
         Map<String, Customer> customerMap = new HashMap<>();
         try (CSVReader reader = new CSVReader(new InputStreamReader(
                 new ClassPathResource("data/olist_customers_dataset.csv").getInputStream(), StandardCharsets.UTF_8))) {
-            reader.readNext(); // ignorar cabeçalho
+            reader.readNext();
             String[] col;
             while ((col = reader.readNext()) != null) {
                 Customer c = new Customer();

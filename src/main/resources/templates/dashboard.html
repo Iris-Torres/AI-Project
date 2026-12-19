@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Delivery delays dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+    <style>
+        :root { --navy:#0E3B43; --teal:#1F6F78; --amber:#E8963A; --light:#EEF4F5; --grey:#5E6E73; }
+        * { box-sizing: border-box; }
+        body { margin:0; font-family: Calibri, Arial, sans-serif; background:#fff; color:#1B2A2F; }
+        header { background:var(--navy); color:#fff; padding:18px 32px; }
+        header h1 { margin:0; font-family: Cambria, Georgia, serif; font-size:26px; }
+        header p { margin:4px 0 0; color:#B9CDD0; }
+        main { padding:20px 32px 40px; max-width:1400px; margin:auto; }
+        form.filters { display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; background:var(--light); padding:14px 18px; border-radius:10px; }
+        form.filters label { display:flex; flex-direction:column; font-size:13px; color:var(--grey); gap:4px; }
+        form.filters select, form.filters input { padding:6px 8px; font-size:14px; border:1px solid #B9CDD0; border-radius:6px; min-width:150px; }
+        button, a.reset { padding:8px 16px; font-size:14px; border-radius:6px; border:none; cursor:pointer; text-decoration:none; }
+        button { background:var(--teal); color:#fff; }
+        a.reset { background:#fff; color:var(--teal); border:1px solid var(--teal); }
+        .kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; margin:20px 0; }
+        .kpi { background:var(--light); border-radius:10px; padding:16px 20px; }
+        .kpi .value { font-family: Cambria, Georgia, serif; font-size:34px; font-weight:bold; color:var(--teal); }
+        .kpi.late .value { color:var(--amber); }
+        .kpi .label { color:var(--grey); font-size:14px; }
+        .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+        .card { border:1px solid #D0DCDE; border-radius:10px; padding:14px 18px; }
+        .card h2 { margin:0 0 2px; font-size:17px; color:var(--navy); }
+        .card .note { margin:0 0 10px; font-size:12px; color:var(--grey); }
+        .chart { position:relative; height:300px; }
+        table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+        th { text-align:left; background:var(--teal); color:#fff; padding:6px 8px; }
+        td { padding:5px 8px; border-bottom:1px solid #E1E8EA; }
+        td.num { text-align:right; }
+        .empty { padding:40px; text-align:center; color:var(--grey); }
+        footer { color:var(--grey); font-size:12px; margin-top:24px; }
+        @media (max-width: 900px) { .grid, .kpis { grid-template-columns:1fr; } }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Late deliveries and customer satisfaction</h1>
+    <p>Where should logistics act first? Olist marketplace, delivered orders 2016–2018</p>
+</header>
+
+<main>
+    <!-- FILTERS: "Apply" reloads the page with the filters in the URL -->
+    <form class="filters" method="get" action="/">
+        <label>State
+            <select name="state">
+                <option value="">All states</option>
+                <option th:each="s : ${states}" th:value="${s}" th:text="${s}" th:selected="${s == selState}"></option>
+            </select>
+        </label>
+        <label>Product category
+            <select name="category">
+                <option value="">All categories</option>
+                <option th:each="c : ${categories}" th:value="${c}" th:text="${c}" th:selected="${c == selCategory}"></option>
+            </select>
+        </label>
+        <label>From (purchase month)
+            <input type="month" name="from" min="2016-09" max="2018-10" th:value="${selFrom}">
+        </label>
+        <label>To
+            <input type="month" name="to" min="2016-09" max="2018-10" th:value="${selTo}">
+        </label>
+        <button type="submit">Apply</button>
+        <a class="reset" href="/">Reset</a>
+    </form>
+
+    <div th:if="${kpis.orders() == 0}" class="empty">No delivered orders match these filters.</div>
+
+    <div th:if="${kpis.orders() > 0}">
+        <!-- KEY NUMBERS -->
+        <section class="kpis">
+            <div class="kpi late">
+                <div class="value" th:text="${#numbers.formatDecimal(kpis.lateSharePct(), 1, 1)} + ' %'">0 %</div>
+                <div class="label">of deliveries are late</div>
+            </div>
+            <div class="kpi late">
+                <div class="value" th:text="${#numbers.formatDecimal(kpis.avgDelayOfLateDays(), 1, 1)} + ' days'">0</div>
+                <div class="label">average delay of late orders</div>
+            </div>
+            <div class="kpi">
+                <div class="value" th:text="${#numbers.formatDecimal(kpis.avgReviewScore(), 1, 2)} + ' / 5'">0</div>
+                <div class="label">average review score</div>
+            </div>
+            <div class="kpi">
+                <div class="value" th:text="${#numbers.formatInteger(kpis.orders(), 1, 'WHITESPACE')}">0</div>
+                <div class="label">delivered orders in selection</div>
+            </div>
+        </section>
+
+        <!-- 4 CHARTS, ONE PER MANAGER QUESTION -->
+        <section class="grid">
+            <div class="card">
+                <h2>1 · Where are deliveries late?</h2>
+                <p class="note">% of late deliveries by customer state, worst first</p>
+                <div class="chart"><canvas id="chartState"></canvas></div>
+            </div>
+            <div class="card">
+                <h2>2 · How much does a delay hurt?</h2>
+                <p class="note">Average review score (1–5) by how late the order arrived</p>
+                <div class="chart"><canvas id="chartBand"></canvas></div>
+            </div>
+            <div class="card">
+                <h2>3 · Who is late most often?</h2>
+                <p class="note" th:text="'Top 10 categories by % late (at least ' + ${minCategory} + ' orders)'">Top 10 categories</p>
+                <div class="chart"><canvas id="chartCategory"></canvas></div>
+                <p class="note" th:text="'Top 10 sellers by % late (at least ' + ${minSeller} + ' orders)'">Top 10 sellers</p>
+                <table>
+                    <tr><th>Seller (ID, first 8 characters)</th><th style="text-align:right">Orders</th><th style="text-align:right">% late</th></tr>
+                    <tr th:each="b : ${topSellers}">
+                        <td th:text="${b.label().length() > 8 ? b.label().substring(0, 8) : b.label()}" th:title="${b.label()}">id</td>
+                        <td class="num" th:text="${b.orders()}">0</td>
+                        <td class="num" th:text="${#numbers.formatDecimal(b.value(), 1, 1)}">0</td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(topSellers)}"><td colspan="3">Not enough orders for a ranking.</td></tr>
+                </table>
+            </div>
+            <div class="card">
+                <h2>4 · Is it improving?</h2>
+                <p class="note">% of late deliveries per purchase month (months with fewer than 30 orders are hidden)</p>
+                <div class="chart"><canvas id="chartMonth"></canvas></div>
+            </div>
+        </section>
+    </div>
+
+    <footer>
+        Late = delivered after the promised date (day only). Only delivered orders. Category and seller = first item of the order.
+        Data: Olist, Brazilian E-Commerce Public Dataset (Kaggle), CC BY-NC-SA 4.0.
+    </footer>
+</main>
+
+<script th:inline="javascript">
+    // Data comes from DashboardController (lists of labels and values)
+    const byStateLabels = /*[[${byStateLabels}]]*/ [];
+    const byStateValues = /*[[${byStateValues}]]*/ [];
+    const byBandLabels = /*[[${byBandLabels}]]*/ [];
+    const byBandValues = /*[[${byBandValues}]]*/ [];
+    const byBandOrders = /*[[${byBandOrders}]]*/ [];
+    const byCategoryLabels = /*[[${byCategoryLabels}]]*/ [];
+    const byCategoryValues = /*[[${byCategoryValues}]]*/ [];
+    const byMonthLabels = /*[[${byMonthLabels}]]*/ [];
+    const byMonthValues = /*[[${byMonthValues}]]*/ [];
+
+    const TEAL = '#1F6F78', AMBER = '#E8963A', SOFT = '#7FA9AE';
+    Chart.defaults.font.family = 'Calibri, Arial, sans-serif';
+    Chart.defaults.plugins.legend.display = false;
+
+    function bar(id, labels, values, options) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        new Chart(el, {
+            type: 'bar',
+            data: { labels: labels, datasets: [{ data: values, backgroundColor: options.colors || TEAL, borderRadius: 3 }] },
+            options: Object.assign({ maintainAspectRatio: false, scales: { y: { beginAtZero: true, title: { display: true, text: options.yTitle } } } }, options.extra || {})
+        });
+    }
+
+    // 1: states, the worst one in orange
+    bar('chartState', byStateLabels, byStateValues, {
+        yTitle: '% late', colors: byStateValues.map((v, i) => i === 0 ? AMBER : TEAL),
+        extra: { scales: { x: { ticks: { autoSkip: false, maxRotation: 0, font: { size: 10 } } },
+                           y: { beginAtZero: true, title: { display: true, text: '% late' } } } }
+    });
+
+    // 2: review score per delay band, "on time" in teal, late bands in orange
+    bar('chartBand', byBandLabels, byBandValues, {
+        yTitle: 'Average review score', colors: byBandLabels.map((l, i) => i === 0 ? TEAL : AMBER),
+        extra: { scales: { y: { min: 0, max: 5, title: { display: true, text: 'Average review score' } } },
+                 plugins: { tooltip: { callbacks: { afterLabel: c => byBandOrders[c.dataIndex] + ' reviewed orders' } } } }
+    });
+
+    // 3: categories as horizontal bars
+    bar('chartCategory', byCategoryLabels, byCategoryValues, {
+        yTitle: '', colors: SOFT,
+        extra: { indexAxis: 'y', scales: { x: { beginAtZero: true, title: { display: true, text: '% late' } } } }
+    });
+
+    // 4: monthly trend as a line
+    const monthEl = document.getElementById('chartMonth');
+    if (monthEl) {
+        new Chart(monthEl, {
+            type: 'line',
+            data: { labels: byMonthLabels, datasets: [{ data: byMonthValues, borderColor: TEAL, backgroundColor: TEAL, tension: 0 }] },
+            options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true, title: { display: true, text: '% late' } } } }
+        });
+    }
+</script>
+</body>
+</html>

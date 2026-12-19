@@ -34,6 +34,7 @@
         td { padding:5px 8px; border-bottom:1px solid #E1E8EA; }
         td.num { text-align:right; }
         .empty { padding:40px; text-align:center; color:var(--grey); }
+        .warning { margin-top:14px; padding:10px 16px; border-radius:8px; background:#FDF1E4; color:#8A4B0F; font-size:14px; }
         footer { color:var(--grey); font-size:12px; margin-top:24px; }
         @media (max-width: 900px) { .grid, .kpis { grid-template-columns:1fr; } }
     </style>
@@ -60,15 +61,22 @@
             </select>
         </label>
         <label>From (purchase month)
-            <input type="month" name="from" min="2016-09" max="2018-10" th:value="${selFrom}">
+            <select name="from">
+                <option value="">Any month</option>
+                <option th:each="m : ${months}" th:value="${m.key}" th:text="${m.value}" th:selected="${m.key == selFrom}"></option>
+            </select>
         </label>
-        <label>To
-            <input type="month" name="to" min="2016-09" max="2018-10" th:value="${selTo}">
+        <label>To (purchase month)
+            <select name="to">
+                <option value="">Any month</option>
+                <option th:each="m : ${months}" th:value="${m.key}" th:text="${m.value}" th:selected="${m.key == selTo}"></option>
+            </select>
         </label>
         <button type="submit">Apply</button>
         <a class="reset" href="/">Reset</a>
     </form>
 
+    <div class="warning" th:each="w : ${warnings}" th:text="${w}">Warning</div>
     <div th:if="${kpis.orders() == 0}" class="empty">No delivered orders match these filters.</div>
 
     <div th:if="${kpis.orders() > 0}">
@@ -87,7 +95,7 @@
                 <div class="label">average review score</div>
             </div>
             <div class="kpi">
-                <div class="value" th:text="${#numbers.formatInteger(kpis.orders(), 1, 'WHITESPACE')}">0</div>
+                <div class="value" th:text="${#numbers.formatInteger(kpis.orders(), 1, 'COMMA')}">0</div>
                 <div class="label">delivered orders in selection</div>
             </div>
         </section>
